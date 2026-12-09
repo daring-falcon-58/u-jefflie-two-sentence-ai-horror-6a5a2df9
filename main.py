@@ -8,9 +8,10 @@ two periods total, no '!' or '?', no quoted sentence with its own period.
 No trailing newline — the file holds exactly the story, nothing else.
 
 Deterministic: same bytes on every run. Validates the gate before writing,
-then reads the file back and compares bytes.
+then reads the file back and compares bytes plus a sha256 digest.
 """
 
+import hashlib
 import os
 
 STORY = (
@@ -34,6 +35,8 @@ def validate(text: str) -> None:
         )
     if "!" in text or "?" in text:
         raise ValueError("entry must not contain '!' or '?'")
+    if text != text.strip():
+        raise ValueError("entry must not have leading or trailing whitespace")
     text.encode("utf-8")  # raises on non-UTF-8-encodable text
 
 
@@ -43,12 +46,16 @@ def main() -> None:
     data = STORY.encode("utf-8")
     with open(OUTPUT_PATH, "wb") as f:
         f.write(data)
-    # Verify the write: read back and compare bytes.
+    # Verify the write: read back, compare bytes, and check the digest.
     with open(OUTPUT_PATH, "rb") as f:
         written = f.read()
     if written != data:
         raise ValueError("write-back mismatch: file bytes differ from story")
+    digest = hashlib.sha256(written).hexdigest()
+    if digest != hashlib.sha256(data).hexdigest():
+        raise ValueError("write-back mismatch: sha256 digest differs")
     print(f"wrote {len(written)} bytes, {len(STORY)} chars to {OUTPUT_PATH}")
+    print(f"sha256: {digest}")
 
 
 if __name__ == "__main__":
